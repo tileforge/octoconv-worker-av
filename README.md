@@ -31,7 +31,7 @@ first frame explicitly. For speech recognition use the
 
 In an [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, add `av` to
 `COMPOSE_PROFILES` in `deploy/standalone/.env`. Keep any existing profiles.
-Run `docker compose up -d` from `deploy/standalone`. The stack configures
+Run `docker compose up -d --build` from `deploy/standalone`. The stack configures
 the worker certificate and manifest. Use a Linux host or VM with Landlock.
 
 Choose a video longer than 12 seconds and name it `clip.mp4`.
