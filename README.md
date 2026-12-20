@@ -1,11 +1,71 @@
-# octoconv-worker-av
+# 🐙 OctoConv AV Worker
 
-AV worker for OctoConv. One process serves one approved manifest over Worker Protocol v2.
+Transcode video, extract a soundtrack or save a still frame with FFmpeg. A
+timestamp picks the frame to capture.
 
-The process reads `AV_PROTOCOL_CORE_URL`, `AV_PROTOCOL_CLIENT_CERT`, `AV_PROTOCOL_CLIENT_KEY`, `AV_PROTOCOL_CLIENT_CA`, `AV_PROTOCOL_WORKER_ID`, and `AV_PROTOCOL_MANIFEST_PATH`. It refuses to start when `DATABASE_URL` or `REDIS_ADDR` is set. `AV_WORKER_CONCURRENCY` must be unset or `1`. Hello and pull advertise one slot, and one conversion runs at a time.
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/readme/hero-mobile.svg">
+    <img src="assets/readme/hero.svg" width="100%"
+         alt="A video frame at 12 seconds becomes a still image.">
+  </picture>
+</p>
 
-`schema/manifest-av-convert.json` is capability `octoconv.convert.av`. It names the thirty-five pairs: mov, avi, mkv, and webm to mp4, then mp4 to webm, then sources mp4, mov, avi, mkv, and webm each to mp3, wav, and m4a, then those sources each to jpg, png, and webp. `schema/manifest-av-render.json` is capability `octoconv.render.av` version 1, in a separate file. Sources mp4, mov, avi, mkv, and webm each go to png. Its `parameter_schema` is empty. The render manifest is not approved.
+[Quick start](#quick-start) · [Formats](#formats-and-options) · [Worker setup](docs/worker.md) · [Manifest](schema/manifest-av-convert.json)
 
-`ffmpeg` and `ffprobe` must be on `PATH`. Render also uses ffmpeg. `AV_THREADS` overrides the thread count passed to `ffmpeg`. The default engine budget is 753s (`AV_ENGINE_TIMEOUT`). Landlock confines both programs to the job directory. `AV_SANDBOX_DISABLED=true` turns that off. A sandbox setup failure exits 78. The manifest is not approved. A protocol render assignment has no size and draws 1280. Direct render Convert accepts only size from 256 through 2048.
+## Formats and options
 
-Parameters are `timecode`, `resolution_height`, and `codec`. An empty parameters object keeps the built-in defaults. An unknown key fails before either program runs.
+| Input | Target | Options |
+|---|---|---|
+| MOV, AVI, MKV, WebM | MP4 | `codec` and `resolution_height` |
+| MP4 | WebM | `resolution_height` |
+| All five video formats | MP3, WAV, M4A | Extract audio |
+| All five video formats | JPG, PNG, WebP | `timecode` in seconds |
+
+The 35 pairs share a conversion manifest. MP4 codecs are `h264` and `hevc`.
+Video height can be 480, 720 or 1080. Set `timecode` to `0` to request the
+first frame explicitly. For speech recognition use the
+[Audio worker](https://github.com/tileforge/octoconv-worker-audio).
+
+## Quick start
+
+In an [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, add `av` to
+`COMPOSE_PROFILES` in `deploy/standalone/.env`. Keep any existing profiles.
+Run `docker compose up -d` from `deploy/standalone`. The stack configures
+the worker certificate and manifest. Use a Linux host or VM with Landlock.
+
+Choose a video longer than 12 seconds and name it `clip.mp4`.
+
+From the input directory, submit the job with Bash and curl. Use a client
+key from [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+
+```bash
+API=http://127.0.0.1:8090
+read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -fsS "$API/v1/jobs" -H @- \
+  -F operation=convert -F target=jpg \
+  -F 'opts={"timecode":12}' \
+  -F file=@clip.mp4
+```
+
+Use the returned `job_id` to [check the job](https://github.com/tileforge/octoconv/blob/main/docs/API.md) with the same key.
+
+**Expected result** — A JPEG frame from the 12-second mark. Once the job is `done`, follow the signed
+download link using your installation's trusted CA.
+
+## Run a worker
+
+[Setup and runtime limits](docs/worker.md) cover local builds, manual mTLS
+configuration and the engine dependencies. For a worker on another machine,
+follow [remote enrollment](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/REMOTE.md) with role `av`.
+
+## Development
+
+Run from the repository root with Go 1.27.3 or later.
+
+```bash
+go build ./...
+go vet ./...
+go test ./...
+```
