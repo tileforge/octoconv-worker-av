@@ -27,10 +27,14 @@ version 1. Core must approve it before the worker can receive jobs.
 
 ## Runtime requirements
 
+If sandbox initialization or the startup check fails, the worker exits
+with status 1. Status 78 belongs to the per-job helper when sandbox setup
+fails before it launches the engine.
+
 `ffmpeg` and `ffprobe` must be on `PATH`. Render also uses ffmpeg. `AV_THREADS`
 overrides the thread count passed to `ffmpeg`. The default engine budget is 753s
 (`AV_ENGINE_TIMEOUT`). Landlock confines both programs to the job directory.
-`AV_SANDBOX_DISABLED=true` turns that off. A sandbox setup failure exits 78.
+`AV_SANDBOX_DISABLED=true` turns that off.
 
 ## Preview support
 
@@ -43,11 +47,20 @@ Direct converter tests can set `size` from 256 to 2048.
 
 ## Manual configuration
 
-The worker account needs write access to `/var/tmp` for the startup
-sandbox check. The worker creates a test directory there before connecting
-to Core. On Landlock ABI 1 and 2, the kernel cannot restrict file
-truncation. Use filesystem permissions to protect files outside the job
-directory from modification by the worker account.
+Use direct file access (`WORKER_FILE_ACCESS=direct` on Core). Provide
+signed HTTPS links that work without redirects. File downloads and uploads
+carry no session or attempt token, so a gateway that requires those tokens
+cannot serve this worker.
+
+The worker needs a writable job directory under `TMPDIR` or, by default,
+`/tmp`.
+
+Only sandboxed startup requires the worker account to create a test
+directory in `/var/tmp`. This check runs before the connection to Core.
+
+With the sandbox enabled, Landlock ABI 1 and 2 cannot restrict file
+truncation. In every mode, use filesystem permissions to protect files
+outside the job directory from modification by the worker account.
 
 Run the commands below from the `octoconv-worker-av` root with Go 1.27.3 or later.
 Use one approved worker UUID and one matching manifest per process.
