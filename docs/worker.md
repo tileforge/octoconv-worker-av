@@ -43,6 +43,12 @@ Direct converter tests can set `size` from 256 to 2048.
 
 ## Manual configuration
 
+The worker account needs write access to `/var/tmp` for the startup
+sandbox check. The worker creates a test directory there before connecting
+to Core. On Landlock ABI 1 and 2, the kernel cannot restrict file
+truncation. Use filesystem permissions to protect files outside the job
+directory from modification by the worker account.
+
 Run the commands below from the `octoconv-worker-av` root with Go 1.27.3 or later.
 Use one approved worker UUID and one matching manifest per process.
 Mount credentials read-only. The certificate's worker UUID must match
