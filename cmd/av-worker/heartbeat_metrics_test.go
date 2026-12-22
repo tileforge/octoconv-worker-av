@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -26,12 +27,15 @@ func TestOptionalResourceHeartbeat(t *testing.T) {
 						} `json:"resources"`
 					} `json:"extensions"`
 				}
-				err := json.NewDecoder(r.Body).Decode(&message)
+				raw, err := io.ReadAll(r.Body)
+				if err == nil {
+					err = json.Unmarshal(raw, &message)
+				}
 				ok := err == nil && message.Protocol == 2 && r.URL.Path == "/worker/v1/sessions/fixture/heartbeat"
 				if enabled == "1" {
 					ok = ok && message.Extensions != nil && message.Extensions.Resources.Version == "build-1" && message.Extensions.Resources.Uptime != nil
 				} else {
-					ok = ok && message.Extensions == nil
+					ok = ok && string(raw) == `{"protocol_version":2}`
 				}
 				seen <- ok
 				cancel()
