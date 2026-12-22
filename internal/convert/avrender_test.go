@@ -392,6 +392,9 @@ func TestAVRenderFFmpegDown(t *testing.T) {
 		if name != "ffmpeg" {
 			return nil, fmt.Errorf("unexpected %s", name)
 		}
+		if args[len(args)-1] == "pipe:1" {
+			return nil, errors.New("sample unavailable")
+		}
 		last := strings.TrimPrefix(args[len(args)-1], "file:")
 		body := append([]byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}, 0x00)
 		if err := os.WriteFile(last, body, 0o600); err != nil {
@@ -414,6 +417,9 @@ func countedScript(t *testing.T, duration string, width, height int, probes, ffm
 		case "ffprobe":
 			*probes++
 		case "ffmpeg":
+			if argv[len(argv)-1] == "pipe:1" {
+				return nil, nil
+			}
 			*ffmpeg++
 		}
 		return inner(ctx, name, argv...)

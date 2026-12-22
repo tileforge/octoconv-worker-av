@@ -22,6 +22,7 @@ const (
 // AVRenderConverter draws one video frame as a primary square PNG.
 type AVRenderConverter struct {
 	AVConverter
+	clip *clipSource
 }
 
 // Operation reports the render operation.
@@ -70,7 +71,7 @@ func (c AVRenderConverter) draw(ctx context.Context, inPath, outPath string, opt
 	if err := enforceMaxHeight(src.streams); err != nil {
 		return fmt.Errorf("av: %w", err)
 	}
-	timecode := math.Min(avDefaultThumbnailTimecode, src.duration.Seconds()/2)
+	timecode := host.posterTime(ctx, inPath, src)
 	args := []string{
 		"-y", "-nostdin", "-protocol_whitelist", "file,crypto",
 		"-ss", strconv.FormatFloat(timecode, 'f', -1, 64),
@@ -85,7 +86,21 @@ func (c AVRenderConverter) draw(ctx context.Context, inPath, outPath string, opt
 		return fmt.Errorf("av: thumbnail failed: %w", err)
 	}
 	if err := validateAVOutput(outPath, "png"); err != nil {
-		return fmt.Errorf("av: %w", err)
+		// Very short or low-frame-rate sources can have no frame after the seek.
+		if timecode == 0 || ctx.Err() != nil {
+			return fmt.Errorf("av: %w", err)
+		}
+		timecode = 0
+		args[5] = "0"
+		if _, retryErr := host.exec(ctx, "ffmpeg", args...); retryErr != nil {
+			return fmt.Errorf("av: thumbnail failed: %w", retryErr)
+		}
+		if retryErr := validateAVOutput(outPath, "png"); retryErr != nil {
+			return fmt.Errorf("av: %w", retryErr)
+		}
+	}
+	if c.clip != nil {
+		*c.clip = clipSource{inPath, timecode, src.duration.Seconds(), src.primary.index}
 	}
 	return nil
 }
