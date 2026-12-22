@@ -870,7 +870,7 @@ func (c *protocolClient) convert(ctx context.Context, from, to string, src []byt
 			if av, ok := renderer.(convert.AVRenderConverter); ok {
 				renderer = av.WithClip()
 			}
-			previews.Generate(ctx, inPath, renderer)
+			previews.Generate(convertCtx, inPath, renderer)
 		}
 	}
 	return primary, err
