@@ -22,8 +22,10 @@ func TestOptionalResourceHeartbeat(t *testing.T) {
 					Protocol   int `json:"protocol_version"`
 					Extensions *struct {
 						Resources struct {
-							Version string `json:"version"`
-							Uptime  *int64 `json:"uptime_seconds"`
+							Version     string   `json:"version"`
+							Uptime      *int64   `json:"uptime_seconds"`
+							CPUPercent  *float64 `json:"cpu_percent"`
+							MemoryBytes *int64   `json:"memory_bytes"`
 						} `json:"resources"`
 					} `json:"extensions"`
 				}
@@ -33,7 +35,13 @@ func TestOptionalResourceHeartbeat(t *testing.T) {
 				}
 				ok := err == nil && message.Protocol == 2 && r.URL.Path == "/worker/v1/sessions/fixture/heartbeat"
 				if enabled == "1" {
-					ok = ok && message.Extensions != nil && message.Extensions.Resources.Version == "build-1" && message.Extensions.Resources.Uptime != nil
+					ok = ok && message.Extensions != nil
+					if ok {
+						res := message.Extensions.Resources
+						ok = res.Version == "build-1" && res.Uptime != nil && *res.Uptime >= 0 &&
+							(res.CPUPercent == nil || *res.CPUPercent >= 0) &&
+							(res.MemoryBytes == nil || *res.MemoryBytes >= 0)
+					}
 				} else {
 					ok = ok && string(raw) == `{"protocol_version":2}`
 				}
