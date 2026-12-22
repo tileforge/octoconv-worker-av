@@ -95,7 +95,9 @@ Read `outputs` by role. Missing previews do not replace the primary result.
 
 For an additional silent animated WebP, set `animated` to true inside
 that field. The clip covers up to two seconds around the selected frame.
-The preview renderer samples at 10%, 25%, 50%, 75% and 90% of the video.
+The preview renderer tries 10%, 25%, 50%, 75% and 90% of the video.
+Sampling stops after eight seconds or a third of the remaining budget,
+whichever comes first. Only the completed candidates are scored.
 It scores contrast, detail and sharpness before scaling and padding. When
 no candidate qualifies it falls back to one second or half the duration,
 whichever is earlier. Explicit conversion timecodes are unchanged.

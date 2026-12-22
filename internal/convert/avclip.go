@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"image"
@@ -69,6 +70,16 @@ func encodeClip(ctx context.Context, path string, edge int) error {
 		animation.Durations = append(animation.Durations, 167)
 		animation.Disposals = append(animation.Disposals, 0)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var encoded bytes.Buffer
+	if err := nativewebp.EncodeAll(&encoded, &animation, &nativewebp.Options{CompressionLevel: nativewebp.BestSpeed}); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}
@@ -76,7 +87,7 @@ func encodeClip(ctx context.Context, path string, edge int) error {
 	if err != nil {
 		return err
 	}
-	if err := nativewebp.EncodeAll(out, &animation, &nativewebp.Options{CompressionLevel: nativewebp.BestSpeed}); err != nil {
+	if _, err := encoded.WriteTo(out); err != nil {
 		out.Close()
 		return err
 	}
