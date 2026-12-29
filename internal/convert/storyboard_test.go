@@ -3,7 +3,9 @@ package convert
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -119,6 +121,9 @@ func TestStoryboardFiles(t *testing.T) {
 	if err := c.Convert(ctx, in, filepath.Join(dir, "cancel.webp"), nil); err == nil {
 		t.Fatal("ignored cancellation")
 	}
+	if _, err := os.Stat(filepath.Join(dir, "cancel.webp")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected output after cancellation: %v", err)
+	}
 }
 
 func TestBrightSlideWithDetails(t *testing.T) {
@@ -145,6 +150,20 @@ func TestSubtleSceneChangeOverLowFPSMotion(t *testing.T) {
 			samples[i].colour[j] = colour
 		}
 		samples[i].score = 4
+	}
+	// Low frame rate motion produces jumps interleaved with holds.
+	for i := 2; i < len(samples); i += 2 {
+		samples[i].delta = 5
+	}
+	if got := selectScenes(samples, 4); len(got) != 1 {
+		t.Fatalf("cadence mistaken for a scene cut: %v", got)
+	}
+	samples[6].delta = 8
+	if got := selectScenes(samples, 4); len(got) != 2 {
+		t.Fatalf("missed change over background motion: %v", got)
+	}
+	for i := range samples {
+		samples[i].delta = 0
 	}
 	samples[6].delta = 5
 	if got := selectScenes(samples, 4); len(got) != 2 {
@@ -225,5 +244,28 @@ func TestStoryboardDisplayAspect(t *testing.T) {
 	}
 	if red != 600 {
 		t.Fatalf("red width = %d, want 600", red)
+	}
+}
+
+func TestStoryboardInterruptedWrite(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "partial.png")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	err := writeSheet(ctx, out, func(w io.Writer) error {
+		if _, err := w.Write([]byte("partial")); err != nil {
+			t.Fatal(err)
+		}
+		cancel()
+		_, err := w.Write([]byte("more"))
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("write after cancellation: %v", err)
+		}
+		return err
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(out); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("partial output remains: %v", err)
 	}
 }

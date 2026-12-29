@@ -167,18 +167,36 @@ func (c StoryboardConverter) Convert(ctx context.Context, input, out string, raw
 	if err = ctx.Err(); err != nil {
 		return err
 	}
+	return writeSheet(ctx, out, func(dst io.Writer) error {
+		switch target {
+		case "json":
+			return json.NewEncoder(dst).Encode(sheet)
+		case "png":
+			return png.Encode(dst, canvas)
+		default:
+			return nativewebp.Encode(dst, canvas, &nativewebp.Options{CompressionLevel: nativewebp.BestSpeed})
+		}
+	})
+}
+
+type sheetWriter struct {
+	ctx  context.Context
+	file *os.File
+}
+
+func (w sheetWriter) Write(b []byte) (int, error) {
+	if err := w.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return w.file.Write(b)
+}
+
+func writeSheet(ctx context.Context, out string, encode func(io.Writer) error) error {
 	file, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
-	switch target {
-	case "json":
-		err = json.NewEncoder(file).Encode(sheet)
-	case "png":
-		err = png.Encode(file, canvas)
-	case "webp":
-		err = nativewebp.Encode(file, canvas, &nativewebp.Options{CompressionLevel: nativewebp.BestSpeed})
-	}
+	err = encode(sheetWriter{ctx: ctx, file: file})
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
