@@ -229,7 +229,16 @@ func (host AVConverter) drawSheet(ctx context.Context, input string, stream int,
 		terms[i] = "eq(n," + strconv.Itoa(f) + ")"
 	}
 	w, h := s.TileWidth, s.TileHeight
-	filter := fmt.Sprintf("%s,select='%s',scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=0x151d26", sample, strings.Join(terms, "+"), w, h, w, h)
+	// Raw RGB cannot carry a sample aspect ratio. Fit the display aspect
+	// into the tile and produce square pixels before padding.
+	filter := fmt.Sprintf(
+		"%s,select='%s',scale=w='max(1,min(%d,round(%d*dar)))':"+
+			"h='max(1,min(%d,round(%d/dar)))':flags=lanczos,setsar=1,"+
+			"format=rgb24,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=0x151d26",
+		sample,
+		strings.Join(terms, "+"),
+		w, h, h, w, w, h,
+	)
 	stride := w * h * 3
 	data, err := host.capture(ctx, input, stream, filter, len(indexes), stride)
 	if err != nil {

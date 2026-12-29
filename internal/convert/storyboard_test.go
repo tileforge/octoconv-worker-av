@@ -194,3 +194,36 @@ func TestStoryboardTimeMap(t *testing.T) {
 		}
 	}
 }
+
+func TestStoryboardDisplayAspect(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "anamorphic.mp4")
+	cmd := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=720x576:rate=1", "-vf", "setsar=16/15", "-t", "2", "-c:v", "png", src)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(b))
+	}
+	out := filepath.Join(dir, "sheet.png")
+	if err := (StoryboardConverter{}).Convert(t.Context(), src, out, map[string]any{"width": 800, "selection": "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 720x576 at SAR 16:15 displays as 4:3. Fit a 600x450 image with 100px padding.
+	red := 0
+	for x := range img.Bounds().Dx() {
+		r, g, _, _ := img.At(x, 225).RGBA()
+		if r > 50000 && g < 5000 {
+			red++
+		}
+	}
+	if red != 600 {
+		t.Fatalf("red width = %d, want 600", red)
+	}
+}
