@@ -38,21 +38,41 @@ func describeSample(rgb, gray []byte) sceneSample {
 	return f
 }
 
-// A recorder can expose a blank resize rectangle for a single frame
-// before the page appears. Long straight edges alone can score highly.
-// Restrict the check to the lead sample and require a subsequent hard cut.
-func emptyLead(gray []byte) bool {
-	corners := 0
-	for i := sampleWidth + 1; i < len(gray); i++ {
-		if i%sampleWidth == 0 {
-			continue
-		}
-		a := int(gray[i]) - int(gray[i-1])
-		b := int(gray[i]) - int(gray[i-sampleWidth])
-		if max(a, -a) > 18 && max(b, -b) > 18 {
-			corners++
-			if corners >= 4 {
-				return false
+// Some screen recorders briefly show an empty light viewport in the
+// top-left of a grey canvas. Require two flat neutral regions with both
+// margins visible. Sparse edges alone could be a real title or pattern.
+func emptyLead(rgb []byte) bool {
+	const tolerance = 8 // Allow slight colour casts from video compression.
+	level := func(x, y int) int { return int(rgb[(y*sampleWidth+x)*3]) }
+	white, grey := level(0, 0), level(sampleWidth-1, sampleHeight-1)
+	if white < 230 || white-grey < 64 {
+		return false
+	}
+	w, h := 0, 0
+	for w < sampleWidth && level(w, 0) >= white-tolerance {
+		w++
+	}
+	for h < sampleHeight && level(0, h) >= white-tolerance {
+		h++
+	}
+	if w < 2 || h < 2 || w >= sampleWidth-1 || h >= sampleHeight-1 {
+		return false
+	}
+	for y := range sampleHeight {
+		for x := range sampleWidth {
+			// Allow one partially covered pixel at the scaled boundary.
+			if x == w && y <= h || y == h && x <= w {
+				continue
+			}
+			want := grey
+			if x < w && y < h {
+				want = white
+			}
+			i := (y*sampleWidth + x) * 3
+			for _, v := range rgb[i : i+3] {
+				if d := int(v) - want; d < -tolerance || d > tolerance {
+					return false
+				}
 			}
 		}
 	}
@@ -78,15 +98,11 @@ func (host AVConverter) storyboardIndexes(ctx context.Context, input string, str
 		return nil, errors.New("no video frames")
 	}
 	gray := make([]byte, sampleWidth*sampleHeight)
-	var flatLead bool
 	for i := range frames {
 		if err = ctx.Err(); err != nil {
 			return nil, err
 		}
 		frames[i] = describeSample(raw[i*sampleBytes:(i+1)*sampleBytes], gray)
-		if i == 0 {
-			flatLead = emptyLead(gray)
-		}
 		if i > 0 {
 			frames[i].delta = distance(&frames[i], &frames[i-1])
 		}
@@ -99,7 +115,7 @@ func (host AVConverter) storyboardIndexes(ctx context.Context, input string, str
 		}
 		return ids, nil
 	}
-	if flatLead && len(frames) > 1 && frames[1].delta >= 34 {
+	if len(frames) > 1 && frames[1].delta >= 34 && emptyLead(raw[:sampleBytes]) {
 		frames[0].score = -1
 	}
 	return selectScenes(frames, n), nil
