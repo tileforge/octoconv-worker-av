@@ -32,7 +32,8 @@ func frameScore(p []byte) float64 {
 	mean := sum / count
 	variance := square/count - mean*mean
 	sharpness := edges / count
-	if mean < 12 || mean > 245 || variance < 64 || sharpness < 12 {
+	// A light slide with sharp text can have near-white average luminance.
+	if ((mean < 12 || mean > 245) && variance < 180) || variance < 64 || sharpness < 12 {
 		return -1
 	}
 	entropy := 0.0

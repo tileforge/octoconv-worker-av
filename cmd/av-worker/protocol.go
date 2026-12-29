@@ -101,7 +101,7 @@ func manifestOperation(manifest []byte) (string, error) {
 		return "", errors.New("av protocol manifest")
 	}
 	switch legacy.Operation {
-	case convert.OperationConvert, convert.OperationRender:
+	case convert.OperationConvert, convert.OperationRender, convert.OperationStoryboard:
 		return legacy.Operation, nil
 	default:
 		return "", errors.New("av protocol manifest")
@@ -692,6 +692,9 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 	opts, err := assignmentParameters(asgn.Parameters)
 	if err != nil {
 		return c.fail(ctx, asgn, "engine_error", "assignment")
+	}
+	if c.operation == convert.OperationStoryboard && (asgn.CapabilityID != "octoconv.storyboard.av" || asgn.CapabilityVersion != 1) {
+		return c.fail(ctx, asgn, "engine_error", "capability")
 	}
 	if c.operation == convert.OperationRender && opts != nil {
 		return c.fail(ctx, asgn, "engine_error", "assignment")
