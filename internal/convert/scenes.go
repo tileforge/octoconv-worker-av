@@ -38,6 +38,27 @@ func describeSample(rgb, gray []byte) sceneSample {
 	return f
 }
 
+// A recorder can expose a blank resize rectangle for a single frame
+// before the page appears. Long straight edges alone can score highly.
+// Restrict the check to the lead sample and require a subsequent hard cut.
+func emptyLead(gray []byte) bool {
+	corners := 0
+	for i := sampleWidth + 1; i < len(gray); i++ {
+		if i%sampleWidth == 0 {
+			continue
+		}
+		a := int(gray[i]) - int(gray[i-1])
+		b := int(gray[i]) - int(gray[i-sampleWidth])
+		if max(a, -a) > 18 && max(b, -b) > 18 {
+			corners++
+			if corners >= 4 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func distance(a, b *sceneSample) float64 {
 	d := 0
 	for i, x := range a.colour {
@@ -57,11 +78,15 @@ func (host AVConverter) storyboardIndexes(ctx context.Context, input string, str
 		return nil, errors.New("no video frames")
 	}
 	gray := make([]byte, sampleWidth*sampleHeight)
+	var flatLead bool
 	for i := range frames {
 		if err = ctx.Err(); err != nil {
 			return nil, err
 		}
 		frames[i] = describeSample(raw[i*sampleBytes:(i+1)*sampleBytes], gray)
+		if i == 0 {
+			flatLead = emptyLead(gray)
+		}
 		if i > 0 {
 			frames[i].delta = distance(&frames[i], &frames[i-1])
 		}
@@ -73,6 +98,9 @@ func (host AVConverter) storyboardIndexes(ctx context.Context, input string, str
 			ids[i] = (2*i + 1) * len(frames) / (2 * n)
 		}
 		return ids, nil
+	}
+	if flatLead && len(frames) > 1 && frames[1].delta >= 34 {
+		frames[0].score = -1
 	}
 	return selectScenes(frames, n), nil
 }
