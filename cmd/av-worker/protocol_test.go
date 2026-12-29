@@ -1024,3 +1024,17 @@ func renderAssignment(c *protocolClient, from, to string, parameters json.RawMes
 		Parameters:      parameters,
 	}
 }
+
+func TestStoryboardManifestOperation(t *testing.T) {
+	raw, err := os.ReadFile("../../schema/manifest-av-storyboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	operation, err := manifestOperation(raw)
+	if err != nil || operation != convert.OperationStoryboard {
+		t.Fatalf("%s: %v", operation, err)
+	}
+	if convert.MIMEType("json") != "application/json" {
+		t.Fatal("wrong JSON MIME")
+	}
+}

@@ -1,0 +1,121 @@
+{
+  "capabilities": [
+    {
+      "id": "octoconv.storyboard.av",
+      "version": 1,
+      "legacy": {
+        "operation": "storyboard",
+        "engine": "av"
+      },
+      "client_operation": "storyboard",
+      "inputs": [
+        {
+          "role": "source",
+          "min": 1,
+          "max": 1
+        }
+      ],
+      "outputs": [
+        {
+          "role": "primary",
+          "min": 1,
+          "max": 1
+        }
+      ],
+      "parameter_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 640,
+            "maximum": 2560
+          },
+          "timestamps": {
+            "type": "boolean"
+          },
+          "selection": {
+            "type": "string",
+            "enum": [
+              "scene",
+              "interval",
+              "auto"
+            ]
+          }
+        }
+      },
+      "formats": [
+        {
+          "from": "mp4",
+          "to": "png"
+        },
+        {
+          "from": "mp4",
+          "to": "webp"
+        },
+        {
+          "from": "mp4",
+          "to": "json"
+        },
+        {
+          "from": "mov",
+          "to": "png"
+        },
+        {
+          "from": "mov",
+          "to": "webp"
+        },
+        {
+          "from": "mov",
+          "to": "json"
+        },
+        {
+          "from": "avi",
+          "to": "png"
+        },
+        {
+          "from": "avi",
+          "to": "webp"
+        },
+        {
+          "from": "avi",
+          "to": "json"
+        },
+        {
+          "from": "mkv",
+          "to": "png"
+        },
+        {
+          "from": "mkv",
+          "to": "webp"
+        },
+        {
+          "from": "mkv",
+          "to": "json"
+        },
+        {
+          "from": "webm",
+          "to": "png"
+        },
+        {
+          "from": "webm",
+          "to": "webp"
+        },
+        {
+          "from": "webm",
+          "to": "json"
+        }
+      ]
+    }
+  ]
+}

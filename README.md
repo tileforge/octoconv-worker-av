@@ -89,3 +89,30 @@ go build ./...
 go vet ./...
 go test ./...
 ```
+
+## Video storyboards
+
+Enable the optional `av-storyboard` profile on a compatible Standalone Core.
+It uses the same image as `av` and `av-render` with a separate
+[manifest](schema/manifest-av-storyboard.json) and worker identity.
+Check `operations.storyboard.av` in `GET /v1/formats`.
+
+```sh
+curl --fail-with-body -H "Authorization: ApiKey $OCTOCONV_API_KEY" \
+  -F file=@clip.mp4 -F operation=storyboard -F target=webp \
+  -F 'opts={"selection":"scene","columns":4,"rows":4,"width":1600,"timestamps":true}' \
+  http://127.0.0.1:8090/v1/jobs
+```
+
+The default `scene` mode chooses clear, distinct frames in chronological
+order. The grid specifies the maximum size. Choose `interval` for regular
+sampling or `auto` for one representative frame with no timestamp.
+Use 1–6 rows and columns and a width of 640–2560 pixels. The worker pads
+frames to fit and caps sheet height at 4096 pixels.
+
+Choose `png` or `webp` for an image. With `target=json` the same selection
+returns duration, frame times in milliseconds and tile rectangles for a
+player. Each job has one primary output. Sampling uses up to eight frames
+per second and at most 1440 samples across the video. Very short shots,
+gradual transitions and low-contrast changes can be missed. A sampled time
+may differ from the precise starting time of a scene.
