@@ -269,3 +269,54 @@ func TestStoryboardInterruptedWrite(t *testing.T) {
 		t.Fatalf("partial output remains: %v", err)
 	}
 }
+
+func TestStoryboardBlankOpeningRectangle(t *testing.T) {
+	in := make([]byte, sampleBytes*3)
+	for i := 0; i < sampleWidth*sampleHeight; i++ {
+		c := byte(128)
+		if i/sampleWidth < 60 && i%sampleWidth < 110 {
+			c = 246
+		}
+		for ch := range 3 {
+			in[3*i+ch] = c
+			if ch == 0 && c == 246 {
+				in[3*i+ch] -= 5
+			}
+			in[sampleBytes+3*i+ch] = byte(i % 37 * 4)
+			in[2*sampleBytes+3*i+ch] = in[sampleBytes+3*i+ch]
+		}
+	}
+	dir := t.TempDir()
+	stub := AVConverter{workDir: dir, run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		return nil, os.WriteFile(args[len(args)-1][len("file:"):], in, 0600)
+	}}
+	for _, mode := range []string{"scene", "auto", "interval"} {
+		ids, err := stub.storyboardIndexes(t.Context(), "test.mp4", 0, "fps=8", 3, sheetOptions{selection: mode, columns: 3, rows: 1})
+		if err != nil || len(ids) == 0 {
+			t.Fatalf("frames %v: %v", ids, err)
+		}
+		if (mode == "interval") != (ids[0] == 0) {
+			t.Fatalf("%s includes unexpected lead %v", mode, ids)
+		}
+	}
+}
+
+func TestStoryboardKeepOpeningBars(t *testing.T) {
+	for _, contrast := range []byte{16, 100} {
+		in := make([]byte, sampleBytes*2)
+		for i := 0; i < sampleWidth*sampleHeight; i++ {
+			for ch := range 3 {
+				in[3*i+ch] = 80 + byte(i/8%2)*contrast
+				in[sampleBytes+3*i+ch] = 160 + byte(i/8%2)*32
+			}
+		}
+		dir := t.TempDir()
+		stub := AVConverter{workDir: dir, run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			return nil, os.WriteFile(args[len(args)-1][len("file:"):], in, 0600)
+		}}
+		ids, err := stub.storyboardIndexes(t.Context(), "test.mp4", 0, "fps=8", 2, sheetOptions{selection: "scene", columns: 2, rows: 1})
+		if err != nil || !slices.Equal(ids, []int{0, 1}) {
+			t.Fatalf("contrast %d, frames %v: %v", contrast, ids, err)
+		}
+	}
+}

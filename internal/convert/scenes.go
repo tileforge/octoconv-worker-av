@@ -38,6 +38,47 @@ func describeSample(rgb, gray []byte) sceneSample {
 	return f
 }
 
+// Some screen recorders briefly show an empty light viewport in the
+// top-left of a grey canvas. Require two flat neutral regions with both
+// margins visible. Sparse edges alone could be a real title or pattern.
+func emptyLead(rgb []byte) bool {
+	const tolerance = 8 // Allow slight colour casts from video compression.
+	level := func(x, y int) int { return int(rgb[(y*sampleWidth+x)*3]) }
+	white, grey := level(0, 0), level(sampleWidth-1, sampleHeight-1)
+	if white < 230 || white-grey < 64 {
+		return false
+	}
+	w, h := 0, 0
+	for w < sampleWidth && level(w, 0) >= white-tolerance {
+		w++
+	}
+	for h < sampleHeight && level(0, h) >= white-tolerance {
+		h++
+	}
+	if w < 2 || h < 2 || w >= sampleWidth-1 || h >= sampleHeight-1 {
+		return false
+	}
+	for y := range sampleHeight {
+		for x := range sampleWidth {
+			// Allow one partially covered pixel at the scaled boundary.
+			if x == w && y <= h || y == h && x <= w {
+				continue
+			}
+			want := grey
+			if x < w && y < h {
+				want = white
+			}
+			i := (y*sampleWidth + x) * 3
+			for _, v := range rgb[i : i+3] {
+				if d := int(v) - want; d < -tolerance || d > tolerance {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
 func distance(a, b *sceneSample) float64 {
 	d := 0
 	for i, x := range a.colour {
@@ -73,6 +114,9 @@ func (host AVConverter) storyboardIndexes(ctx context.Context, input string, str
 			ids[i] = (2*i + 1) * len(frames) / (2 * n)
 		}
 		return ids, nil
+	}
+	if len(frames) > 1 && frames[1].delta >= 34 && emptyLead(raw[:sampleBytes]) {
+		frames[0].score = -1
 	}
 	return selectScenes(frames, n), nil
 }
