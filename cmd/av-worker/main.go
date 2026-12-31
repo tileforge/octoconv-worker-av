@@ -41,6 +41,7 @@ func main() {
 	}
 	conv := convert.AVConverter{}.WithSandbox(sandboxHelper)
 	convert.Default.Register(conv)
+	convert.Default.Register(convert.OptimizeConverter{AVConverter: conv})
 	if len(sandboxHelper) == 0 {
 		log.Printf("%s=true: the engine can read every file in this container", avSandboxDisabledEnv)
 	} else {

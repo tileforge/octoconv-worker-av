@@ -1038,3 +1038,76 @@ func TestStoryboardManifestOperation(t *testing.T) {
 		t.Fatal("wrong JSON MIME")
 	}
 }
+
+func TestOptimizeManifestOperation(t *testing.T) {
+	raw, err := os.ReadFile("../../schema/manifest-av-optimize.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := manifestOperation(raw)
+	if err != nil || op != "optimize" {
+		t.Fatalf("operation %q %v", op, err)
+	}
+	var m struct {
+		Capabilities []struct {
+			ID      string
+			Version int
+			Client  string `json:"client_operation"`
+			Formats []convert.Pair
+		}
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	capability := m.Capabilities[0]
+	if capability.ID != "octoconv.optimize.av" || capability.Version != 1 || capability.Client != op || len(capability.Formats) != 7 {
+		t.Fatalf("unexpected capability %+v", capability)
+	}
+	for _, pair := range capability.Formats {
+		if _, ok := convert.Default.LookupOp(op, pair.From, pair.To); !ok || pair.From != pair.To || convert.MIMEType(pair.To) == "application/octet-stream" {
+			t.Errorf("unsupported pair %+v", pair)
+		}
+	}
+}
+
+func TestOptimizeAssignmentRejectedBeforeDownload(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(*assignmentJSON)
+	}{
+		{"version", func(a *assignmentJSON) { a.CapabilityVersion++ }},
+		{"id", func(a *assignmentJSON) { a.CapabilityID = "octoconv.convert.av" }},
+		{"extra source", func(a *assignmentJSON) { a.Inputs = append(a.Inputs, a.Inputs[0]) }},
+		{"extra output", func(a *assignmentJSON) { a.Outputs = append(a.Outputs, a.Outputs[0]) }},
+		{"target", func(a *assignmentJSON) { a.Outputs[0].Format = "mov" }},
+		{"quality", func(a *assignmentJSON) { a.Parameters = json.RawMessage(`{"quality":85}`) }},
+		{"level", func(a *assignmentJSON) { a.Parameters = json.RawMessage(`{"level":"strong"}`) }},
+		{"expired", func(a *assignmentJSON) { a.LeaseExpiresAt = time.Now().Add(-time.Second).Format(time.RFC3339Nano) }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			terminal := make(chan string, 2)
+			c := protocolTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch filepath.Base(r.URL.Path) {
+				case "fail", "stopped":
+					terminal <- filepath.Base(r.URL.Path)
+				default:
+					t.Errorf("unexpected request %s", r.URL.Path)
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}), nil)
+			c.operation = "optimize"
+			c.fileHTTP = c.coreHTTP
+			a := renderAssignment(c, "mp4", "mp4", nil)
+			a.CapabilityID = "octoconv.optimize.av"
+			a.CapabilityVersion = 1
+			test.change(&a)
+			if err := c.runAssignment(t.Context(), a, controlJSON{}); err != nil {
+				t.Fatal(err)
+			}
+			if len(terminal) != 1 {
+				t.Fatalf("got %d terminal reports", len(terminal))
+			}
+		})
+	}
+}

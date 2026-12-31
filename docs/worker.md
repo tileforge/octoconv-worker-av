@@ -101,3 +101,39 @@ whichever comes first. Only the completed candidates are scored.
 It scores contrast, detail and sharpness before scaling and padding. When
 no candidate qualifies it falls back to one second or half the duration,
 whichever is earlier. Explicit conversion timecodes are unchanged.
+
+## Media optimization
+
+Use the same worker image with a separate worker identity and the
+[optimization manifest](../schema/manifest-av-optimize.json). Only one
+source and one primary output are accepted. The worker streams transfers
+through a private job directory. Allow space for the input, a candidate
+output and any extracted Matroska covers. Each media file is limited to
+2 GiB. Core can enforce lower upload and final output limits.
+
+Media must have a known positive duration of at most four hours. The
+worker accepts one playable video track in video files and at least one
+audio track in audio files. Attached pictures are separate from playable
+video. The source height limit is 4320 pixels. Lossy video is limited to
+1920 × 1080 pixels and uses H.264 for MP4, MOV and MKV, or VP9 for WebM.
+Use lossless mode for transparent video. Lossy mode rejects video with
+an alpha channel, an alpha-mode tag set to 1, or an unknown pixel format.
+These checks apply to playable video only. The worker copies cover art
+with transparency in either mode.
+
+Lossy audio uses MP3 for MP3 and AAC for M4A. OGG supports Opus and Vorbis
+and keeps the original codec family.
+
+Both files undergo a 15-second FFprobe pass with a 64-stream limit.
+The worker compares track order, language, dispositions, dimensions,
+duration, chapter titles and timing, and metadata exposed by FFprobe.
+It also compares packet hashes for copied tracks and covers, and data
+hashes for Matroska attachments. Muxer-generated tags can change.
+The worker rejects layouts it cannot retain, including OGG with embedded
+covers and unsupported data tracks. Processing errors and cancellation
+never select the source as a fallback.
+
+With the FFmpeg encoders from the production image installed, run the
+real media tests with `go test -tags=integration -count=1 ./...`. On a
+Linux host with Landlock, set `AV_TEST_HELPER` to the absolute path to the
+built AV worker to exercise the optimizer through its sandbox helper.

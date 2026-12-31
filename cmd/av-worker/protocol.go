@@ -87,7 +87,10 @@ type protocolDial struct {
 func manifestOperation(manifest []byte) (string, error) {
 	var doc struct {
 		Capabilities []struct {
-			Legacy *struct {
+			ID              string `json:"id"`
+			Version         int    `json:"version"`
+			ClientOperation string `json:"client_operation"`
+			Legacy          *struct {
 				Operation string `json:"operation"`
 				Engine    string `json:"engine"`
 			} `json:"legacy"`
@@ -101,6 +104,12 @@ func manifestOperation(manifest []byte) (string, error) {
 		return "", errors.New("av protocol manifest")
 	}
 	switch legacy.Operation {
+	case convert.OperationOptimize:
+		capability := doc.Capabilities[0]
+		if capability.ID != "octoconv.optimize.av" || capability.Version != 1 || capability.ClientOperation != legacy.Operation {
+			return "", errors.New("av protocol manifest")
+		}
+		return legacy.Operation, nil
 	case convert.OperationConvert, convert.OperationRender, convert.OperationStoryboard:
 		return legacy.Operation, nil
 	default:
@@ -700,6 +709,18 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		return c.fail(ctx, asgn, "engine_error", "assignment")
 	}
 
+	if c.operation == convert.OperationOptimize {
+		if asgn.CapabilityID != "octoconv.optimize.av" || asgn.CapabilityVersion != 1 {
+			return c.fail(ctx, asgn, "engine_error", "capability")
+		}
+		if err := convert.ValidateOptimize(in.Format, out.Format, opts); err != nil {
+			return c.fail(ctx, asgn, "engine_error", err.Error())
+		}
+		if !leaseUntil.After(time.Now()) {
+			return c.postStopped(ctx, asgn, "lease_lost")
+		}
+	}
+
 	bounded, cancelDeadline := context.WithDeadline(ctx, deadline)
 	attemptCtx, cancelAttempt := context.WithCancelCause(bounded)
 	flag := stopFlag{previewLease: leaseUntil}
@@ -719,6 +740,9 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 
 	if done, err := c.alreadyStopped(ctx, &flag); done {
 		return err
+	}
+	if c.operation == convert.OperationOptimize {
+		return c.runOptimize(ctx, attemptCtx, &flag, asgn, opts)
 	}
 	src, err := c.getFile(attemptCtx, in.Href)
 	if done, stopErr := c.alreadyStopped(ctx, &flag); done {
@@ -769,6 +793,10 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 	previewLease := flag.previewLease
 	flag.mu.Unlock()
 	previewReceipts := previews.publish(attemptCtx, previewLease, c.putFile)
+	return c.complete(ctx, &flag, asgn, artifacts, previewReceipts)
+}
+
+func (c *protocolClient) complete(ctx context.Context, flag *stopFlag, asgn assignmentJSON, artifacts []artifactJSON, previewReceipts map[string]any) error {
 	if !flag.claim("complete", nil) {
 		if errors.Is(flag.cause(), errSessionClosed) {
 			return errSessionClosed
@@ -793,7 +821,7 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		terminalReportTimeout,
 	)
 	if errors.Is(err, errAttemptNotActive) {
-		return c.lostLease(ctx, &flag, asgn)
+		return c.lostLease(ctx, flag, asgn)
 	}
 	return err
 }

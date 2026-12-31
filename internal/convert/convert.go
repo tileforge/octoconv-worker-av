@@ -46,6 +46,12 @@ func MIMEType(format string) string {
 		return "audio/mp4"
 	case "mp4":
 		return "video/mp4"
+	case "mov":
+		return "video/quicktime"
+	case "mkv":
+		return "video/x-matroska"
+	case "ogg":
+		return "audio/ogg"
 	case "webm":
 		return "video/webm"
 	default:

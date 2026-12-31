@@ -1,0 +1,29 @@
+{
+  "capabilities": [
+    {
+      "id": "octoconv.optimize.av",
+      "version": 1,
+      "legacy": {"operation": "optimize", "engine": "av"},
+      "client_operation": "optimize",
+      "inputs": [{"role": "source", "min": 1, "max": 1}],
+      "outputs": [{"role": "primary", "min": 1, "max": 1}],
+      "parameter_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {"type": "string", "enum": ["lossless", "lossy"]},
+          "level": {"type": "string", "enum": ["light", "balanced", "strong"]}
+        }
+      },
+      "formats": [
+        {"from": "mp4", "to": "mp4"},
+        {"from": "mov", "to": "mov"},
+        {"from": "mkv", "to": "mkv"},
+        {"from": "webm", "to": "webm"},
+        {"from": "mp3", "to": "mp3"},
+        {"from": "m4a", "to": "m4a"},
+        {"from": "ogg", "to": "ogg"}
+      ]
+    }
+  ]
+}

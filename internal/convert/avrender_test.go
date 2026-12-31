@@ -463,7 +463,8 @@ func assertRenderFrame(t *testing.T, args []string, probes, ffmpeg int, seek, in
 func renderColorMP4(t *testing.T, dir, color string, w, h int) string {
 	t.Helper()
 	path := filepath.Join(dir, fmt.Sprintf("%s-%dx%d.mp4", color, w, h))
-	cmd := exec.Command("ffmpeg", "-y", "-f", "lavfi", "-i", fmt.Sprintf("color=c=%s:s=%dx%d:r=1", color, w, h), "-t", "3", "-c:v", "png", path)
+	// FFmpeg 5 defaults to subsampled color and rounds odd heights down.
+	cmd := exec.Command("ffmpeg", "-y", "-f", "lavfi", "-i", fmt.Sprintf("color=c=%s:s=%dx%d:r=1,format=rgb24", color, w, h), "-t", "3", "-c:v", "png", path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("source %s %dx%d: %v\n%s", color, w, h, err, out)
