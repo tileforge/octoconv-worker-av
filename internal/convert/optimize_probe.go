@@ -39,7 +39,9 @@ func (c AVConverter) inspectMedia(ctx context.Context, path, format string, loss
 
 	// Hash packet payloads without decoding. A stream count alone cannot
 	// distinguish two same-language tracks or detect an altered cover.
-	args = append(c.mediaFFmpeg(path, format), "-map", "0", "-c", "copy", "-f", "streamhash", "-hash", "sha256", "pipe:1")
+	// FFmpeg 9 defaults to a different streamhash header and columns.
+	args = append(c.mediaFFmpeg(path, format), "-map", "0", "-c", "copy",
+		"-f", "streamhash", "-format_version", "1", "-hash", "sha256", "pipe:1")
 	raw, err = c.exec(ctx, "ffmpeg", args...)
 	if ctx.Err() != nil {
 		return m, ctx.Err()
