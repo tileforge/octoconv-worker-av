@@ -1,6 +1,11 @@
 package convert
 
-import "strconv"
+import (
+	"errors"
+	"strconv"
+)
+
+var errVideoAlpha = errors.New("cannot preserve video transparency in lossy mode")
 
 func (m mediaFile) validate(format string, lossy bool) error {
 	duration, err := parseProbedDuration(m.Format.Duration)
@@ -35,6 +40,9 @@ func (m mediaFile) validate(format string, lossy bool) error {
 			}
 			video++
 			if lossy {
+				if s.mayHaveAlpha() {
+					return errVideoAlpha
+				}
 				if err := enforceReencodeBound(s.Width, s.Height); err != nil {
 					return err
 				}

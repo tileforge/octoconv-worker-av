@@ -116,6 +116,11 @@ worker accepts one playable video track in video files and at least one
 audio track in audio files. Attached pictures are separate from playable
 video. The source height limit is 4320 pixels. Lossy video is limited to
 1920 × 1080 pixels and uses H.264 for MP4, MOV and MKV, or VP9 for WebM.
+Use lossless mode for transparent video. Lossy mode rejects video with
+an alpha channel, an alpha-mode tag set to 1, or an unknown pixel format.
+These checks apply to playable video only. The worker copies cover art
+with transparency in either mode.
+
 Lossy audio uses MP3 for MP3 and AAC for M4A. OGG supports Opus and Vorbis
 and keeps the original codec family.
 

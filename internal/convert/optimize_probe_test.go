@@ -9,7 +9,7 @@ import (
 
 const optimizeMP4 = `{
 "format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","duration":"2","tags":{"major_brand":"isom","title":"test"}},
-"streams":[{"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"nb_read_packets":"50","disposition":{"default":1}},
+"streams":[{"index":0,"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p","width":1920,"height":1080,"nb_read_packets":"50","disposition":{"default":1}},
 {"index":1,"codec_type":"audio","codec_name":"aac","channels":2,"sample_rate":"48000","nb_read_packets":"100","tags":{"language":"eng"},"disposition":{"default":1}}],
 "chapters":[{"start_time":"0","end_time":"2","tags":{"title":"section"}}]}`
 

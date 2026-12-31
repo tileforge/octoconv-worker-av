@@ -11,7 +11,7 @@ import (
 
 var errMediaInput = errors.New("invalid or unsupported media file")
 
-const mediaEntries = "format=format_name,duration:format_tags:stream=index,codec_type,codec_name,codec_tag_string,width,height,sample_aspect_ratio,channels,channel_layout,sample_rate,start_time,duration,nb_read_packets,extradata_hash:stream_tags:stream_disposition:stream_side_data=rotation:chapter=start_time,end_time:chapter_tags"
+const mediaEntries = "format=format_name,duration:format_tags:stream=index,codec_type,codec_name,codec_tag_string,pix_fmt,width,height,sample_aspect_ratio,channels,channel_layout,sample_rate,start_time,duration,nb_read_packets,extradata_hash:stream_tags:stream_disposition:stream_side_data=rotation:chapter=start_time,end_time:chapter_tags"
 
 func (c AVConverter) inspectMedia(ctx context.Context, path, format string, lossy bool) (mediaFile, error) {
 	var m mediaFile
