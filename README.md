@@ -116,3 +116,30 @@ player. Each job has one primary output. Sampling uses up to eight frames
 per second and at most 1440 samples across the video. Very short shots,
 gradual transitions and low-contrast changes can be missed. A sampled time
 may differ from the precise starting time of a scene.
+
+## Media optimization
+
+Enable the `av-optimize` profile on a compatible Standalone Core. Its
+[manifest](schema/manifest-av-optimize.json) registers `octoconv.optimize.av`
+version 1. Choose the input format as the target. Supported video containers
+are MP4, MOV, MKV and WebM. Audio files can be MP3, M4A or OGG.
+
+```bash
+curl --fail-with-body -H "Authorization: ApiKey $OCTOCONV_API_KEY" \
+  -F file=@clip.mp4 -F operation=optimize -F target=mp4 \
+  http://127.0.0.1:8090/v1/jobs
+```
+
+The default `lossless` mode repackages streams without re-encoding them.
+Savings may be zero. If the validated result is the same size or larger,
+the worker returns the exact original bytes.
+
+For lossy compression, add `-F 'opts={"mode":"lossy","level":"balanced"}'`.
+Only this mode accepts `level`. Choose `light`, `balanced` (default) or
+`strong`. Stronger compression may reduce quality. Video keeps its
+resolution and copies the audio and subtitle tracks. For audio files,
+lossy mode re-encodes audio and copies cover art.
+
+The worker checks tracks, chapters, metadata and attachments before
+choosing a result. Unsupported layouts fail the job. See the
+[worker limits](docs/worker.md#media-optimization).
