@@ -23,20 +23,27 @@ From the root of a fresh [OctoConv Standalone](https://github.com/tileforge/octo
 ./octoconv install --profiles av
 ```
 
-For an existing installation, add `av` to `COMPOSE_PROFILES` in
-`deploy/standalone/.env`. Keep the existing profiles and settings, then run
-`docker compose up -d --build` from `deploy/standalone`.
+**Existing installation.** Changing profiles can restart Core. During a
+maintenance window, stop new submissions, [pause active roles](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#pause-for-maintenance)
+and wait for running jobs to finish. Add `av` to `COMPOSE_PROFILES`
+in `deploy/standalone/.env`, keeping the profiles already enabled.
+From `deploy/standalone`, run `(unset COMPOSE_PROFILES && docker compose up -d --build)`
+so the shell does not override the saved list. Check worker sessions
+and resume only the roles you paused.
 
 **Capture a frame at 12 seconds.** Use an MP4 longer than 12 seconds named
 `clip.mp4`. To create a sample in an empty directory with FFmpeg, run
 `ffmpeg -f lavfi -i testsrc2=duration=15:size=640x360:rate=25 clip.mp4`.
-Use Bash, curl and a [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+Use Bash, curl 7.76+ and a [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
 
 ```bash
-API=http://127.0.0.1:8090
+# Use a trusted host. Before entering a key, check that Core owns the
+# loopback port with docker compose ps core in deploy/standalone.
+# Set API_PORT to the published port if it differs from 8090.
+API="http://127.0.0.1:${API_PORT:-8090}"
 read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F operation=convert -F target=jpg -F file=@clip.mp4 \
   -F 'opts={"timecode":12}'
 ```
@@ -46,7 +53,7 @@ Enter the `job_id` from the response to [check the job](https://github.com/tilef
 ```bash
 read -r -p 'Job ID ' JOB_ID
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs/$JOB_ID" -H @-
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs/$JOB_ID" -H @-
 ```
 
 Repeat the status request while the job is `queued` or `active`. If it
@@ -89,7 +96,7 @@ Check `operations.storyboard.av.pairs` in `GET /v1/formats`.
 
 ```bash
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F file=@clip.mp4 -F operation=storyboard -F target=webp \
   -F 'opts={"selection":"scene","columns":4,"rows":4,"width":1600,"timestamps":true}'
 ```
@@ -116,7 +123,7 @@ are MP4, MOV, MKV and WebM. Audio files can be MP3, M4A or OGG.
 
 ```bash
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F file=@clip.mp4 -F operation=optimize -F target=mp4
 ```
 
